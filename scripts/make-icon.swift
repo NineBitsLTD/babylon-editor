@@ -1,54 +1,117 @@
-// Builds the extension icon (resources/icon.png, the "icon" of package.json) from the app icon of
-// claude-ai (resources/icon-atom.png: the atom, black with a thin white outline on a transparent
-// background) with the label BABYLON in the bottom right corner, in the same black with a white
-// outline, so it reads on light and dark backgrounds.
+// Builds the extension icon (resources/icon.png, the "icon" of package.json) from its source
+// resources/icon-space.svg — the icon of the universe page of gw (a planet in its orbit among
+// stars, black shapes; in this copy the small star that was over the label is moved under the big
+// star on the right, and the big star on the left a little up and to the left) —, turned by -90°, with the label BABYLON. The picture fills the square icon
+// (its drawn bounds, outline included, centred); the label stays inside those bounds, in their
+// bottom right corner: its right edge at the outermost star on the right, its bottom level with the
+// bottom tip of the big star on the left. Both are black with a white outline, so they read on
+// light and dark backgrounds.
 //
 //   swift scripts/make-icon.swift
 //
-// Run from the project root.
+// Run from the project root (macOS: AppKit draws the SVG).
 
 import AppKit
 import Foundation
 
-let source = "resources/icon-atom.png"
+let source = "resources/icon-space.svg"
 let output = "resources/icon.png"
-let N = 1024              // drawing size; the atom icon is 1024 px
-let size = 256            // the size written (the Marketplace shows 128 px, 256 px on Retina screens)
+let N = 1024                 // drawing size
+let size = 256               // the size written (the Marketplace shows 128 px, 256 px on Retina screens)
+let margin: CGFloat = 12     // free space around the picture, at the drawing size
 let label = "BABYLON"
-let margin: CGFloat = 24  // free space to the right and below the label, at the drawing size
-let labelWidth: CGFloat = 560
-let outline: CGFloat = 26 // width of the white outline of the label (stroke, half of it outside)
-let atomScale: CGFloat = 0.9 // the atom is made smaller towards the top left, so the label does not cover it
+let labelShare: CGFloat = 0.62 // width of the label as a share of the width of the picture
+let pictureOutline = 18      // width of the white outline of the picture, in units of its viewBox
+let pictureRotation = -90    // degrees, as SVG turns (negative: counter-clockwise), about the centre of the viewBox
 
-guard let atom = NSImage(contentsOfFile: source) else { fatalError("cannot read \(source)") }
+guard let svg = try? String(contentsOfFile: source, encoding: .utf8) else { fatalError("cannot read \(source)") }
 
-let space = CGColorSpaceCreateDeviceRGB()
-let ctx = CGContext(data: nil, width: N, height: N, bitsPerComponent: 8, bytesPerRow: N * 4, space: space,
-                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+/// The viewBox of the SVG: x, y, width, height.
+func viewBox() -> [Double] {
+    guard let start = svg.range(of: "viewBox=\""),
+          let end = svg.range(of: "\"", range: start.upperBound..<svg.endIndex) else { fatalError("no viewBox in \(source)") }
+    let box = svg[start.upperBound..<end.lowerBound].split(whereSeparator: { $0 == " " || $0 == "," }).compactMap { Double($0) }
+    guard box.count == 4 else { fatalError("no viewBox in \(source)") }
+    return box
+}
 
-let atomSide = CGFloat(N) * atomScale
-atom.draw(in: NSRect(x: 0, y: CGFloat(N) - atomSide, width: atomSide, height: atomSide))
+/// The SVG with all its shapes in one group of the given paint (the shapes have no paint of their
+/// own), turned by pictureRotation; its viewBox is widened by the outline on every side, so the
+/// outline of a shape at the edge (the top star once turned) is not cut off.
+func painted(_ paint: String) -> NSImage {
+    guard let open = svg.range(of: ">", range: svg.range(of: "<svg")!.upperBound..<svg.endIndex),
+          let close = svg.range(of: "</svg>", options: .backwards),
+          let attribute = svg.range(of: "viewBox=\"[^\"]*\"", options: .regularExpression) else { fatalError("not an SVG") }
+    let box = viewBox()
+    let (cx, cy) = (box[0] + box[2] / 2, box[1] + box[3] / 2)
+    let pad = Double(pictureOutline)
+    let widened = "viewBox=\"\(box[0] - pad) \(box[1] - pad) \(box[2] + 2 * pad) \(box[3] + 2 * pad)\""
+    let header = svg[..<open.upperBound].replacingCharacters(in: attribute, with: widened)
+    let group = "<g transform=\"rotate(\(pictureRotation) \(cx) \(cy))\" \(paint)>"
+    let text = header + group + svg[open.upperBound..<close.lowerBound] + "</g></svg>"
+    guard let image = NSImage(data: Data(text.utf8)) else { fatalError("cannot draw the SVG") }
+    return image
+}
 
-// The label: a condensed black face sized to labelWidth, its baseline above the bottom margin
+/// A transparent N × N bitmap context, drawn into with AppKit.
+func canvas() -> CGContext {
+    let ctx = CGContext(data: nil, width: N, height: N, bitsPerComponent: 8, bytesPerRow: N * 4,
+                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+    return ctx
+}
+
+/// The bounds of the opaque pixels of a context (origin at the bottom left, as CoreGraphics draws).
+func drawnBounds(_ ctx: CGContext) -> CGRect {
+    let pixels = ctx.data!.bindMemory(to: UInt8.self, capacity: N * N * 4)
+    var minX = N, minY = N, maxX = -1, maxY = -1
+    for row in 0..<N {
+        for column in 0..<N where pixels[(row * N + column) * 4 + 3] > 8 {
+            minX = min(minX, column); maxX = max(maxX, column)
+            minY = min(minY, row); maxY = max(maxY, row)
+        }
+    }
+    guard maxX >= 0 else { fatalError("the picture is empty") }
+    // The bitmap rows run from the top
+    return CGRect(x: minX, y: N - 1 - maxY, width: maxX - minX + 1, height: maxY - minY + 1)
+}
+
+// The picture over the whole canvas: its white outline (the shapes stroked wide), then the black shapes
+let full = NSRect(x: 0, y: 0, width: N, height: N)
+let pictureCanvas = canvas()
+painted("fill=\"white\" stroke=\"white\" stroke-width=\"\(pictureOutline * 2)\" stroke-linejoin=\"round\"").draw(in: full)
+painted("fill=\"black\"").draw(in: full)
+let bounds = drawnBounds(pictureCanvas)
+
+// Its drawn bounds fill the icon, centred
+let scale = (CGFloat(N) - 2 * margin) / max(bounds.width, bounds.height)
+let placed = CGRect(x: (CGFloat(N) - bounds.width * scale) / 2, y: (CGFloat(N) - bounds.height * scale) / 2,
+                    width: bounds.width * scale, height: bounds.height * scale)
+let ctx = canvas()
+ctx.interpolationQuality = .high
+ctx.draw(pictureCanvas.makeImage()!, in: CGRect(x: placed.minX - bounds.minX * scale, y: placed.minY - bounds.minY * scale,
+                                                width: CGFloat(N) * scale, height: CGFloat(N) * scale))
+
+// The label: a condensed black face, labelShare of the picture wide, with an outline as wide as the
+// picture's; its outline ends at the right and bottom edges of the picture
+let outline = 2 * CGFloat(pictureOutline) * CGFloat(N) / CGFloat(viewBox()[2] + 2 * Double(pictureOutline)) * scale
 let font = NSFont(name: "HelveticaNeue-CondensedBlack", size: 100) ?? NSFont.systemFont(ofSize: 100, weight: .black)
 let probe = NSAttributedString(string: label, attributes: [.font: font]).size()
-let fitted = font.withSize(100 * labelWidth / probe.width)
-let text = NSAttributedString(string: label, attributes: [.font: fitted])
-let box = text.size()
-let origin = NSPoint(x: CGFloat(N) - margin - outline / 2 - box.width, y: margin + outline / 2 - fitted.descender)
+let fitted = font.withSize(100 * labelShare * placed.width / probe.width)
+let box = NSAttributedString(string: label, attributes: [.font: fitted]).size()
+// (a string is drawn from the bottom of its box, the descender below the baseline)
+let origin = NSPoint(x: placed.maxX - outline / 2 - box.width, y: placed.minY + outline / 2 + fitted.descender)
 // White outline first, then the black letters over it
 NSAttributedString(string: label, attributes: [
-  .font: fitted, .strokeColor: NSColor.white, .strokeWidth: 100 * outline / fitted.pointSize,
+    .font: fitted, .strokeColor: NSColor.white, .strokeWidth: 100 * outline / fitted.pointSize,
 ]).draw(at: origin)
 NSAttributedString(string: label, attributes: [.font: fitted, .foregroundColor: NSColor.black]).draw(at: origin)
 
 // Scaled down to the icon size
-let big = ctx.makeImage()!
-let small = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4, space: space,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+let small = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
 small.interpolationQuality = .high
-small.draw(big, in: CGRect(x: 0, y: 0, width: size, height: size))
+small.draw(ctx.makeImage()!, in: CGRect(x: 0, y: 0, width: size, height: size))
 let rep = NSBitmapImageRep(cgImage: small.makeImage()!)
 try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: output))
 print("wrote \(output) (\(size) px)")

@@ -141,7 +141,7 @@ src/
   utils/                    # parsers (glb/babylon/obj), JsonIndex, collapseBabylon, mime/extension/base64 helpers, jsx-runtime
   scss/                     # editor.scss → compiled to dist/css/
 resources/                  # icon of the "Open in Babylon Editor" title button (light / dark); icon.png, the extension icon,
-                            # made by scripts/make-icon.swift from icon-atom.png (the app icon of claude-ai) with the label BABYLON
+                            # made by scripts/make-icon.swift from its source icon-space.svg (the icon of the universe page of gw, kept in the package too) with the label BABYLON
 scripts/                    # make-icon.swift (swift scripts/make-icon.swift, macOS)
 dist/                       # bundled output loaded by VS Code (git-ignored)
 ```
