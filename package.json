@@ -2,9 +2,18 @@
   "name": "babylon-editor",
   "displayName": "Babylon Editor",
   "description": "",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "publisher": "ninebits",
   "license": "MIT",
+  "icon": "resources/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/NineBitsLTD/babylon-editor.git"
+  },
+  "homepage": "https://github.com/NineBitsLTD/babylon-editor#readme",
+  "bugs": {
+    "url": "https://github.com/NineBitsLTD/babylon-editor/issues"
+  },
   "type": "module",
   "engines": {
     "vscode": "^1.107.0"
