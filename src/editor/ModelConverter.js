@@ -341,12 +341,14 @@ export class ModelConverter {
      * @param {BABYLON.Mesh[]} primitives
      * @returns {boolean} the primitives can be one mesh: triangles of one sub-mesh each, no morph
      *   targets, instances or children, one skeleton, no transform of their own, the same vertex kinds
+     *   and the same side orientation
      */
     static _canJoin(primitives) {
         const [first] = primitives;
         const kinds = first.getVerticesDataKinds();
         return primitives.every(primitive => !primitive.morphTargetManager && !primitive.instances.length && !primitive.getChildren().length
             && primitive.subMeshes?.length === 1 && primitive.getIndices()?.length && primitive.skeleton === first.skeleton
+            && primitive.sideOrientation === first.sideOrientation
             && primitive.position.equalsWithEpsilon(BABYLON.Vector3.Zero()) && primitive.scaling.equalsWithEpsilon(BABYLON.Vector3.One())
             && (primitive.rotationQuaternion ?? BABYLON.Quaternion.FromEulerVector(primitive.rotation)).equalsWithEpsilon(BABYLON.Quaternion.Identity())
             && primitive.getVerticesDataKinds().length === kinds.length && kinds.every(kind => primitive.isVerticesDataPresent(kind)));
@@ -366,6 +368,10 @@ export class ModelConverter {
         const same = (a, b) => a.length === b.length && a.every((value, index) => value === b[index]);
         const shared = primitives.every(primitive => kinds.every(kind => same(primitive.getVerticesData(kind), first.getVerticesData(kind))));
         const mesh = new BABYLON.Mesh(node.name, scene);
+        // The primitives' front faces: the glTF loader sets them clockwise in a left-handed scene (the
+        // model is mirrored by its __root__ node), a new mesh is counter-clockwise there — without this
+        // a joined model shows its one-sided faces from inside
+        mesh.sideOrientation = first.sideOrientation;
         mesh.id = node.id;
         mesh.metadata = node.metadata;
         mesh.parent = node.parent;
