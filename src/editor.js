@@ -51,9 +51,10 @@ const NARROW_WIDTH = 500;
 const SHORT_HEIGHT = 400;
 
 /**
- * View settings (view, singleView, renderMode, uvColor, showUv): this panel's own (restored with the panel),
- * else the last ones chosen in any editor (kept by the host, so a newly opened file starts with them).
- * @returns {{ view?: string, singleView?: string, renderMode?: string, uvColor?: string, showUv?: boolean }}
+ * View settings (view, singleView, renderMode, uvColor, showUv, layout, inspectorWidth): this panel's own
+ * (restored with the panel), else the last ones chosen in any editor (kept by the host, so a newly opened
+ * file starts with them).
+ * @returns {{ view?: string, singleView?: string, renderMode?: string, uvColor?: string, showUv?: boolean, layout?: any, inspectorWidth?: number }}
  */
 function viewSettings() {
     const own = vscode.getState() ?? {};
@@ -65,12 +66,13 @@ function viewSettings() {
         uvColor: own.uvColor ?? shared.uvColor,
         showUv: own.showUv ?? shared.showUv,
         layout: own.layout ?? shared.layout,
+        inspectorWidth: own.inspectorWidth ?? shared.inspectorWidth,
     };
 }
 
 /**
  * Keeps changed view settings in this panel's state and with the host for the next opened files.
- * @param {{ view?: string, singleView?: string, renderMode?: string, uvColor?: string, showUv?: boolean }} changes
+ * @param {{ view?: string, singleView?: string, renderMode?: string, uvColor?: string, showUv?: boolean, layout?: any, inspectorWidth?: number }} changes
  */
 function saveViewSettings(changes) {
     vscode.setState({ ...vscode.getState(), ...changes });
@@ -186,12 +188,13 @@ class Editor {
             onCurveCommit: (data, row, label, before, after) => this._commitCurve(data, row, label, before, after),
         });
         this._panel.setReadOnly(!this._canEdit);
-        // The inspector width survives hiding the editor tab (webview state)
+        // The inspector width is kept like the layout: with the panel and, for the next opened files
+        // (also the document a converted model is handed over to), with the host
         this._resizer = new PanelResizer(root.querySelector('.splitter'), root.querySelector('.inspector'), {
             defaultWidth: 460,
-            width: vscode.getState()?.inspectorWidth,
+            width: viewSettings().inspectorWidth,
             onChange: (width) => {
-                vscode.setState({ ...vscode.getState(), inspectorWidth: width });
+                saveViewSettings({ inspectorWidth: width });
                 this._updateLayout();
             },
         });
