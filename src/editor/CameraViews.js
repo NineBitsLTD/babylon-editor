@@ -551,6 +551,10 @@ export class CameraViews {
         const buttons = this._selectMode ? [1, 2] : [0, 1, 2];
         const inputs = camera?.inputs?.attached ?? {};
         for (const input of [inputs.pointers, inputs.mouse]) if (input && 'buttons' in input) input.buttons = buttons;
+        // Babylon 9 maps each pointer button of an arc rotate camera to an interaction and leaves the
+        // middle one out (8 turned the camera with every button that does not pan), so the selection
+        // mode could not turn it; setting it again changes the entry added the first time
+        if (camera instanceof BABYLON.ArcRotateCamera) camera.movement?.input.setInteraction('pointer', { button: 1 }, 'rotate');
     }
 
     /** Frames the selected view (with more than one view). */

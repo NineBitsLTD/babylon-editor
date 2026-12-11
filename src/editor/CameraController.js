@@ -135,6 +135,8 @@ export class CameraController {
         if (!home || !(camera instanceof BABYLON.ArcRotateCamera)) return;
         camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
         camera.inertialPanningX = camera.inertialPanningY = 0;
+        // Babylon 9 keeps the glide of a pan in the movement of the camera, which the line above does not stop
+        camera.movement?.resetPanVelocity();
         Object.assign(camera, { alpha: home.alpha, beta: home.beta, radius: home.radius });
         camera.setTarget(home.target.clone());
     }

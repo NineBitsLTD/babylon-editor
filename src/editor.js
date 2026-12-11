@@ -37,6 +37,14 @@ const vscode = acquireVsCodeApi();
 // keeps the webview off third-party scripts (its Content Security Policy does not allow them)
 window.fflate = fflate;
 
+/**
+ * Options of the loader plugins for every model load. Babylon 9 decodes `.spz` with a WebAssembly
+ * module it imports from unpkg.com through an inline module script, which the Content Security
+ * Policy blocks (the load would never finish): without that URL the splat loader decodes them
+ * itself, as Babylon 8 did (SPZ v4 files, which only the module reads, are refused).
+ */
+const LOADER_OPTIONS = { splat: { spzLibraryUrl: undefined } };
+
 /** Below this width (px) of the editor the model and the inspector are shown one at a time. */
 const NARROW_WIDTH = 500;
 /** Below this height of the editor the layouts with 3 and 4 camera views (rows of half the height) are not offered. */
@@ -1090,7 +1098,7 @@ class Editor {
         const view = keepView ? this._captureView() : null;
         try {
             const file = new File([data], fileName);
-            const container = await BABYLON.LoadAssetContainerAsync(file, this._scene, { rootUrl });
+            const container = await BABYLON.LoadAssetContainerAsync(file, this._scene, { rootUrl, pluginOptions: LOADER_OPTIONS });
             const binding = this._textBacked
                 ? new BabylonJsonBinding(JSON.parse(new TextDecoder().decode(data)), container, this._scene, rootUrl)
                 : null;
@@ -1276,7 +1284,7 @@ class Editor {
         const scene = new BABYLON.Scene(this._scene.getEngine());
         try {
             if (this._textBacked) JSON.parse(new TextDecoder().decode(data));
-            const container = await BABYLON.LoadAssetContainerAsync(new File([data], fileName), scene, { rootUrl });
+            const container = await BABYLON.LoadAssetContainerAsync(new File([data], fileName), scene, { rootUrl, pluginOptions: LOADER_OPTIONS });
             container.addAllToScene();
             // Compiles the materials (shader errors show up here) and loads the textures; no frame is
             // drawn, so the shown model does not flicker

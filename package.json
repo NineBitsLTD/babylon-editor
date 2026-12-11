@@ -2,7 +2,7 @@
   "name": "babylon-editor",
   "displayName": "Babylon Editor",
   "description": "",
-  "version": "1.25.1",
+  "version": "1.26.0",
   "publisher": "ninebits",
   "license": "MIT",
   "icon": "resources/icon.png",
@@ -365,12 +365,12 @@
     "sass": "^1.96.0"
   },
   "dependencies": {
-    "@babylonjs/core": "^8.41.1",
-    "@babylonjs/gui": "^8.41.1",
-    "@babylonjs/loaders": "^8.41.1",
-    "@babylonjs/materials": "^8.41.1",
-    "@babylonjs/procedural-textures": "^8.41.1",
-    "@babylonjs/serializers": "^8.41.1",
+    "@babylonjs/core": "^9.39.0",
+    "@babylonjs/gui": "^9.39.0",
+    "@babylonjs/loaders": "^9.39.0",
+    "@babylonjs/materials": "^9.39.0",
+    "@babylonjs/procedural-textures": "^9.39.0",
+    "@babylonjs/serializers": "^9.39.0",
     "@blueprintjs/core": "^6.4.1",
     "@vscode/codicons": "^0.0.44",
     "fflate": "^0.8.3"
