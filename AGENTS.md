@@ -16,7 +16,10 @@ VS Code extension that renders 3D model files (`.babylon`, `.glb`, `.gltf`, `.gl
 npm run build      # full production build into dist/ (runs clean → js → editor → css → copy:codicons → copy:assets)
 npm run watch      # build once, then run all watchers concurrently (esbuild --watch + sass)
 npx eslint src     # lint (no "lint" npm script; config matches **/*.js only, so .jsx files are skipped)
+npm run pack       # vsce package: runs the build (vscode:prepublish), writes babylon-editor-<version>.vsix to the project root
 ```
+
+Every lint rule is a warning and the tree already has many (186, 0 errors, at 1.25.1), so lint the files you changed (`npx eslint src/editor/ModelEdits.js`) rather than reading the whole report. Raise `version` in `package.json` before packing an update.
 
 There are no tests yet: `.vscode-test.mjs` targets `test/**/*.test.js`, but neither the `test/` directory nor `@vscode/test-cli` (and therefore `npm test`) is set up.
 
@@ -48,6 +51,8 @@ SCSS in `src/scss/` is compiled by `sass` then bundled by esbuild into `dist/css
 This project does **not** use React. `src/utils/jsx-runtime.js` implements a minimal JSX runtime (`jsx`/`jsxs`/`Fragment`) that renders JSX **directly to HTML strings**. It is wired up via:
 - `package.json` build: `--jsx=automatic --jsx-import-source=./utils`
 - `jsconfig.json`: `"jsxImportSource": "../utils"`
+
+JSX exists only in the extension host bundle: `build:js` / `watch:js` pass the JSX flags, `build:js-editor` does not. The webview (`src/editor.js`, `src/editor/`) builds its DOM with `document.createElement` — do not add `.jsx` there.
 
 Consequences when editing `.jsx` files (`BabylonEditor.jsx`):
 - JSX expressions produce **strings**, not virtual DOM. `_getHtmlForWebview` returns the HTML for a webview by evaluating JSX.
