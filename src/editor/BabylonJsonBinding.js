@@ -610,7 +610,7 @@ export class BabylonJsonBinding {
     }
 
     /**
-     * Animation groups (glTF clips): the keys of their animations and their frame window. A
+     * Animation groups (glTF clips): their name, the keys of their animations and their frame window. A
      * targeted animation is matched by its target id and animation name, since the loader skips
      * those whose target is missing.
      * @param {any} json
@@ -625,6 +625,9 @@ export class BabylonJsonBinding {
             const base = ['animationGroups', index];
             // Its place: a clip of a converted glTF model is deleted with it
             this._paths.set(group, base);
+            // A clip renamed in the editor writes the name; the clips are built from the groups,
+            // so a name changed in the text reloads the model
+            this._bind([...base, 'name'], () => group.name, value => (value === group.name ? undefined : false));
             const matched = new Set();
             (source.targetedAnimations ?? []).forEach((targeted, targetIndex) => {
                 const found = group.targetedAnimations.find(candidate => !matched.has(candidate)

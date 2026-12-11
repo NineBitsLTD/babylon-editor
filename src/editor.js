@@ -307,7 +307,11 @@ class Editor {
         if (data.kind === 'clip') {
             const owner = this._container.skeletons.find(skeleton => skeleton.getAnimationRange(object.name));
             const path = owner && binding.pathOf(owner);
-            return path ? { source: { array: [...path, 'ranges'], key: 'name', id: object.name } } : {};
+            if (path) return { source: { array: [...path, 'ranges'], key: 'name', id: object.name } };
+            // A clip of an animation group of the file (converted glTF); the editor's own timeline
+            // group has no place in the text
+            const groupPath = !object.ranges.length && binding.pathOf(object.group);
+            return groupPath ? { source: { array: groupPath.slice(0, -1), key: 'name', id: object.name } } : {};
         }
         if (data.kind === 'texture') {
             const path = binding.pathOf(object);
